@@ -303,7 +303,7 @@ func TestAccResourceServer(t *testing.T) {
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "token_lifetime_for_web", "3600"),
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "skip_consent_for_verifiable_first_party_clients", "true"),
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "enforce_policies", "false"),
-					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "consent_policy", "null"),
+					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "consent_policy", ""),
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "authorization_details.#", "1"),
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "authorization_details.0.disable", "true"),
 					resource.TestCheckResourceAttr("auth0_resource_server.my_resource_server", "token_encryption.#", "1"),
