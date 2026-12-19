@@ -116,9 +116,11 @@ func NewResource() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
-							Type:        schema.TypeBool,
-							Required:    true,
-							Description: "Indicates whether WebAuthn with FIDO Security Keys MFA is enabled.",
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+							Description: "Indicates whether WebAuthn with FIDO Security Keys MFA is enabled. " +
+								"Leave unset to configure the settings without changing the enablement.",
 						},
 						"user_verification": {
 							Type:     schema.TypeString,
@@ -162,9 +164,11 @@ func NewResource() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
-							Type:        schema.TypeBool,
-							Required:    true,
-							Description: "Indicates whether WebAuthn with FIDO Device Biometrics MFA is enabled.",
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+							Description: "Indicates whether WebAuthn with FIDO Device Biometrics MFA is enabled. " +
+								"Leave unset to configure the settings without changing the enablement.",
 						},
 						"override_relying_party": {
 							Type:     schema.TypeBool,
@@ -193,13 +197,16 @@ func NewResource() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
-							Type:        schema.TypeBool,
-							Required:    true,
-							Description: "Indicates whether Phone MFA is enabled.",
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+							Description: "Indicates whether Phone MFA is enabled. " +
+								"Leave unset to configure the settings without changing the enablement.",
 						},
 						"provider": {
 							Type:     schema.TypeString,
 							Optional: true,
+							Computed: true,
 							ValidateFunc: validation.StringInSlice(
 								[]string{
 									"auth0",
@@ -326,9 +333,11 @@ func NewResource() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
-							Type:        schema.TypeBool,
-							Required:    true,
-							Description: "Indicates whether Duo MFA is enabled.",
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+							Description: "Indicates whether Duo MFA is enabled. " +
+								"Leave unset to configure the settings without changing the enablement.",
 						},
 						"integration_key": {
 							Type:         schema.TypeString,
@@ -362,13 +371,16 @@ func NewResource() *schema.Resource {
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"enabled": {
-							Type:        schema.TypeBool,
-							Required:    true,
-							Description: "Indicates whether Push MFA is enabled.",
+							Type:     schema.TypeBool,
+							Optional: true,
+							Computed: true,
+							Description: "Indicates whether Push MFA is enabled. " +
+								"Leave unset to configure the settings without changing the enablement.",
 						},
 						"provider": {
 							Type:         schema.TypeString,
 							Optional:     true,
+							Computed:     true,
 							ValidateFunc: validation.StringInSlice([]string{"direct", "guardian", "sns"}, false),
 							Description:  "Provider to use, one of `direct`, `guardian`, `sns`.",
 						},

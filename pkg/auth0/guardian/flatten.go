@@ -170,15 +170,18 @@ func flattenPush(ctx context.Context, data *schema.ResourceData, enabled bool, a
 	pushData := make(map[string]interface{})
 	pushData["enabled"] = enabled
 
-	if !enabled {
-		return []interface{}{pushData}, nil
-	}
-
+	// The selected provider is readable regardless of the enabled state of the
+	// factor. Persisting it prevents a perpetual diff when the configuration
+	// pins a provider while the factor is disabled.
 	pushProvider, err := api.Guardian.MultiFactor.Push.Provider(ctx)
 	if err != nil {
 		return nil, err
 	}
 	pushData["provider"] = pushProvider.GetProvider()
+
+	if !enabled {
+		return []interface{}{pushData}, nil
+	}
 
 	customApp, err := api.Guardian.MultiFactor.Push.CustomApp(ctx)
 	if err != nil {
