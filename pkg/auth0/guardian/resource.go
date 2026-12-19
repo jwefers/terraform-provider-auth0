@@ -200,6 +200,7 @@ func NewResource() *schema.Resource {
 						"provider": {
 							Type:     schema.TypeString,
 							Optional: true,
+							Computed: true,
 							ValidateFunc: validation.StringInSlice(
 								[]string{
 									"auth0",
@@ -369,6 +370,7 @@ func NewResource() *schema.Resource {
 						"provider": {
 							Type:         schema.TypeString,
 							Optional:     true,
+							Computed:     true,
 							ValidateFunc: validation.StringInSlice([]string{"direct", "guardian", "sns"}, false),
 							Description:  "Provider to use, one of `direct`, `guardian`, `sns`.",
 						},
