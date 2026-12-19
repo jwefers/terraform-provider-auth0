@@ -13,6 +13,37 @@ import (
 	"github.com/auth0/terraform-provider-auth0/pkg/value"
 )
 
+// factorBlock returns the element of the single-item factor block stored under
+// key in the resource's raw config. ok is false when the configuration does not
+// declare the block: the raw config then holds a null list, which must neither
+// be iterated nor read through ResourceData, whose zero values would read as
+// `enabled = false`.
+func factorBlock(data *schema.ResourceData, key string) (cty.Value, bool) {
+	config := data.GetRawConfig()
+	if config.IsNull() || !config.IsKnown() || !config.Type().IsObjectType() || !config.Type().HasAttribute(key) {
+		return cty.NilVal, false
+	}
+
+	block := config.GetAttr(key)
+	if block.IsNull() || !block.IsKnown() || block.LengthInt() == 0 {
+		return cty.NilVal, false
+	}
+
+	element := block.Index(cty.NumberIntVal(0))
+	if element.IsNull() || !element.IsKnown() {
+		return cty.NilVal, false
+	}
+
+	return element, true
+}
+
+// factorEnablement returns the enablement the factor block states, or nil when
+// it leaves `enabled` unset. Enablement is only ever written when it is stated,
+// so that configuring the settings of a factor says nothing about it.
+func factorEnablement(block cty.Value) *bool {
+	return value.Bool(block.GetAttr("enabled"))
+}
+
 func updatePolicy(ctx context.Context, data *schema.ResourceData, api *management.Management) error {
 	if !data.HasChange("policy") {
 		return nil
@@ -76,21 +107,27 @@ func updatePhoneFactor(ctx context.Context, data *schema.ResourceData, api *mana
 		return nil
 	}
 
-	enabled := data.Get("phone.0.enabled").(bool)
-
-	// Always enable phone factor before configuring it.
-	// Otherwise, we encounter an error with message_types.
-	if err := api.Guardian.MultiFactor.Phone.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	phone, declared := factorBlock(data, "phone")
+	if !declared {
 		return nil
 	}
 
-	return configurePhone(ctx, data.GetRawConfig(), api)
+	// An explicitly enabled factor is enabled before it is configured, otherwise
+	// the provider rejects the settings of a disabled one. An unset `enabled`
+	// leaves the enablement the API holds.
+	if enabled := factorEnablement(phone); enabled != nil {
+		if err := api.Guardian.MultiFactor.Phone.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
+	}
+
+	return configurePhone(ctx, phone, api)
 }
 
-func configurePhone(ctx context.Context, config cty.Value, api *management.Management) error {
+func configurePhone(ctx context.Context, phone cty.Value, api *management.Management) error {
 	var err error
 
 	pceEnabled, err := isPhoneConsolidatedExperienceEnabled(ctx, api)
@@ -98,45 +135,37 @@ func configurePhone(ctx context.Context, config cty.Value, api *management.Manag
 		return err
 	}
 
-	config.GetAttr("phone").ForEachElement(func(_ cty.Value, phone cty.Value) (stop bool) {
-		// Provider and options are only valid when the phone consolidated experience is disabled.
-		if pceEnabled {
-			if !phone.GetAttr("provider").IsNull() || phone.GetAttr("options").LengthInt() != 0 {
-				err = errors.New("provider or options cannot be specified when phone consolidated experience is enabled for tenant")
-				return true
-			}
-		} else if provider := phone.GetAttr("provider"); !provider.IsNull() {
-			mfaProvider := &management.MultiFactorProvider{
-				Provider: value.String(provider),
-			}
-			if err = api.Guardian.MultiFactor.Phone.UpdateProvider(ctx, mfaProvider); err != nil {
-				return true
-			}
-
-			options := phone.GetAttr("options")
-			switch mfaProvider.GetProvider() {
-			case "twilio":
-				if err = updateTwilioOptions(ctx, options, api); err != nil {
-					return true
-				}
-			case "auth0", "phone-message-hook":
-				if err = updateAuth0Options(ctx, options, api); err != nil {
-					return true
-				}
-			}
+	// Provider and options are only valid when the phone consolidated experience is disabled.
+	if pceEnabled {
+		if !phone.GetAttr("provider").IsNull() || phone.GetAttr("options").LengthInt() != 0 {
+			return errors.New("provider or options cannot be specified when phone consolidated experience is enabled for tenant")
+		}
+	} else if provider := phone.GetAttr("provider"); !provider.IsNull() {
+		mfaProvider := &management.MultiFactorProvider{
+			Provider: value.String(provider),
+		}
+		if err = api.Guardian.MultiFactor.Phone.UpdateProvider(ctx, mfaProvider); err != nil {
+			return err
 		}
 
-		messageTypes := &management.PhoneMessageTypes{
-			MessageTypes: value.Strings(phone.GetAttr("message_types")),
+		options := phone.GetAttr("options")
+		switch mfaProvider.GetProvider() {
+		case "twilio":
+			if err = updateTwilioOptions(ctx, options, api); err != nil {
+				return err
+			}
+		case "auth0", "phone-message-hook":
+			if err = updateAuth0Options(ctx, options, api); err != nil {
+				return err
+			}
 		}
-		if err = api.Guardian.MultiFactor.Phone.UpdateMessageTypes(ctx, messageTypes); err != nil {
-			return true
-		}
+	}
 
-		return stop
-	})
+	messageTypes := &management.PhoneMessageTypes{
+		MessageTypes: value.Strings(phone.GetAttr("message_types")),
+	}
 
-	return err
+	return api.Guardian.MultiFactor.Phone.UpdateMessageTypes(ctx, messageTypes)
 }
 
 func updateAuth0Options(ctx context.Context, options cty.Value, api *management.Management) error {
@@ -194,30 +223,30 @@ func updateWebAuthnRoaming(ctx context.Context, data *schema.ResourceData, api *
 		return nil
 	}
 
-	enabled := data.Get("webauthn_roaming.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.WebAuthnRoaming.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	block, declared := factorBlock(data, "webauthn_roaming")
+	if !declared {
 		return nil
 	}
 
-	var err error
-	data.GetRawConfig().GetAttr("webauthn_roaming").ForEachElement(func(_ cty.Value, config cty.Value) (stop bool) {
-		webAuthnSettings := &management.MultiFactorWebAuthnSettings{
-			UserVerification:       value.String(config.GetAttr("user_verification")),
-			OverrideRelyingParty:   value.Bool(config.GetAttr("override_relying_party")),
-			RelyingPartyIdentifier: value.String(config.GetAttr("relying_party_identifier")),
+	if enabled := factorEnablement(block); enabled != nil {
+		if err := api.Guardian.MultiFactor.WebAuthnRoaming.Enable(ctx, *enabled); err != nil {
+			return err
 		}
-
-		if webAuthnSettings.String() != "{}" {
-			err = api.Guardian.MultiFactor.WebAuthnRoaming.Update(ctx, webAuthnSettings)
+		if !*enabled {
+			return nil
 		}
+	}
 
-		return stop
-	})
+	webAuthnSettings := &management.MultiFactorWebAuthnSettings{
+		UserVerification:       value.String(block.GetAttr("user_verification")),
+		OverrideRelyingParty:   value.Bool(block.GetAttr("override_relying_party")),
+		RelyingPartyIdentifier: value.String(block.GetAttr("relying_party_identifier")),
+	}
+	if webAuthnSettings.String() == "{}" {
+		return nil
+	}
 
-	return err
+	return api.Guardian.MultiFactor.WebAuthnRoaming.Update(ctx, webAuthnSettings)
 }
 
 func updateWebAuthnPlatform(ctx context.Context, data *schema.ResourceData, api *management.Management) error {
@@ -225,29 +254,29 @@ func updateWebAuthnPlatform(ctx context.Context, data *schema.ResourceData, api 
 		return nil
 	}
 
-	enabled := data.Get("webauthn_platform.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.WebAuthnPlatform.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	block, declared := factorBlock(data, "webauthn_platform")
+	if !declared {
 		return nil
 	}
 
-	var err error
-	data.GetRawConfig().GetAttr("webauthn_platform").ForEachElement(func(_ cty.Value, config cty.Value) (stop bool) {
-		webAuthnSettings := &management.MultiFactorWebAuthnSettings{
-			OverrideRelyingParty:   value.Bool(config.GetAttr("override_relying_party")),
-			RelyingPartyIdentifier: value.String(config.GetAttr("relying_party_identifier")),
+	if enabled := factorEnablement(block); enabled != nil {
+		if err := api.Guardian.MultiFactor.WebAuthnPlatform.Enable(ctx, *enabled); err != nil {
+			return err
 		}
-
-		if webAuthnSettings.String() != "{}" {
-			err = api.Guardian.MultiFactor.WebAuthnPlatform.Update(ctx, webAuthnSettings)
+		if !*enabled {
+			return nil
 		}
+	}
 
-		return stop
-	})
+	webAuthnSettings := &management.MultiFactorWebAuthnSettings{
+		OverrideRelyingParty:   value.Bool(block.GetAttr("override_relying_party")),
+		RelyingPartyIdentifier: value.String(block.GetAttr("relying_party_identifier")),
+	}
+	if webAuthnSettings.String() == "{}" {
+		return nil
+	}
 
-	return err
+	return api.Guardian.MultiFactor.WebAuthnPlatform.Update(ctx, webAuthnSettings)
 }
 
 func updateDUO(ctx context.Context, data *schema.ResourceData, api *management.Management) error {
@@ -255,32 +284,30 @@ func updateDUO(ctx context.Context, data *schema.ResourceData, api *management.M
 		return nil
 	}
 
-	enabled := data.Get("duo.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.DUO.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	block, declared := factorBlock(data, "duo")
+	if !declared {
 		return nil
 	}
 
-	var err error
-	data.GetRawConfig().GetAttr("duo").ForEachElement(
-		func(_ cty.Value, config cty.Value) (stop bool) {
-			duoSettings := &management.MultiFactorDUOSettings{
-				SecretKey:      value.String(config.GetAttr("secret_key")),
-				Hostname:       value.String(config.GetAttr("hostname")),
-				IntegrationKey: value.String(config.GetAttr("integration_key")),
-			}
+	if enabled := factorEnablement(block); enabled != nil {
+		if err := api.Guardian.MultiFactor.DUO.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
+	}
 
-			if duoSettings.String() != "{}" {
-				err = api.Guardian.MultiFactor.DUO.Update(ctx, duoSettings)
-			}
+	duoSettings := &management.MultiFactorDUOSettings{
+		SecretKey:      value.String(block.GetAttr("secret_key")),
+		Hostname:       value.String(block.GetAttr("hostname")),
+		IntegrationKey: value.String(block.GetAttr("integration_key")),
+	}
+	if duoSettings.String() == "{}" {
+		return nil
+	}
 
-			return stop
-		},
-	)
-
-	return err
+	return api.Guardian.MultiFactor.DUO.Update(ctx, duoSettings)
 }
 
 func updatePush(ctx context.Context, data *schema.ResourceData, api *management.Management) error {
@@ -288,52 +315,54 @@ func updatePush(ctx context.Context, data *schema.ResourceData, api *management.
 		return nil
 	}
 
-	enabled := data.Get("push.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.Push.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	block, declared := factorBlock(data, "push")
+	if !declared {
 		return nil
 	}
 
-	var err error
-	data.GetRawConfig().GetAttr("push").ForEachElement(func(_ cty.Value, push cty.Value) (stop bool) {
-		if provider := push.GetAttr("provider"); !provider.IsNull() {
-			mfaProvider := &management.MultiFactorProvider{
-				Provider: value.String(provider),
-			}
-			if err = api.Guardian.MultiFactor.Push.UpdateProvider(ctx, mfaProvider); err != nil {
-				return true
-			}
+	if enabled := factorEnablement(block); enabled != nil {
+		if err := api.Guardian.MultiFactor.Push.Enable(ctx, *enabled); err != nil {
+			return err
 		}
-
-		if data.HasChange("push.0.custom_app") {
-			if err = updateCustomApp(ctx, push.GetAttr("custom_app"), api); err != nil {
-				return true
-			}
+		if !*enabled {
+			return nil
 		}
+	}
 
-		if data.HasChange("push.0.direct_apns") {
-			if err = updateDirectAPNS(ctx, push.GetAttr("direct_apns"), api); err != nil {
-				return true
-			}
+	if provider := block.GetAttr("provider"); !provider.IsNull() {
+		mfaProvider := &management.MultiFactorProvider{
+			Provider: value.String(provider),
 		}
-
-		if data.HasChange("push.0.direct_fcm") {
-			if err = updateDirectFCM(ctx, push.GetAttr("direct_fcm"), api); err != nil {
-				return true
-			}
+		if err := api.Guardian.MultiFactor.Push.UpdateProvider(ctx, mfaProvider); err != nil {
+			return err
 		}
+	}
 
-		if data.HasChange("push.0.amazon_sns") {
-			if err = updateAmazonSNS(ctx, push.GetAttr("amazon_sns"), api); err != nil {
-				return true
-			}
+	if data.HasChange("push.0.custom_app") {
+		if err := updateCustomApp(ctx, block.GetAttr("custom_app"), api); err != nil {
+			return err
 		}
+	}
 
-		return stop
-	})
-	return err
+	if data.HasChange("push.0.direct_apns") {
+		if err := updateDirectAPNS(ctx, block.GetAttr("direct_apns"), api); err != nil {
+			return err
+		}
+	}
+
+	if data.HasChange("push.0.direct_fcm") {
+		if err := updateDirectFCM(ctx, block.GetAttr("direct_fcm"), api); err != nil {
+			return err
+		}
+	}
+
+	if data.HasChange("push.0.amazon_sns") {
+		if err := updateAmazonSNS(ctx, block.GetAttr("amazon_sns"), api); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func updateAmazonSNS(ctx context.Context, options cty.Value, api *management.Management) error {
