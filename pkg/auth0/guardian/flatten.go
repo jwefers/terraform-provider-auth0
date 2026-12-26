@@ -174,6 +174,8 @@ func flattenPush(ctx context.Context, data *schema.ResourceData, enabled bool, a
 		return []interface{}{pushData}, nil
 	}
 
+	// The selected provider is only read while the factor is enabled: the
+	// selection is inert when it is disabled.
 	pushProvider, err := api.Guardian.MultiFactor.Push.Provider(ctx)
 	if err != nil {
 		return nil, err
