@@ -32,9 +32,9 @@ func TestBool(t *testing.T) {
 }
 
 func TestBoolPtrToString(t *testing.T) {
-	t.Run("it returns 'null' for nil pointer", func(t *testing.T) {
+	t.Run("it returns an empty string for nil pointer", func(t *testing.T) {
 		var ptr *bool
-		assert.Equal(t, "null", BoolPtrToString(ptr))
+		assert.Equal(t, "", BoolPtrToString(ptr))
 	})
 
 	t.Run("it returns 'true' for true pointer", func(t *testing.T) {

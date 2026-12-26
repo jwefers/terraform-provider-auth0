@@ -234,6 +234,11 @@ func NewResource() *schema.Resource {
 					"transactional-authorization-with-mfa",
 					"null",
 				}, true),
+				DiffSuppressFunc: func(_, oldValue, newValue string, _ *schema.ResourceData) bool {
+					// The API omits an unset consent policy, so state holds ""; the config
+					// sentinel "null" requests clearing it and is a no-op against empty state.
+					return oldValue == "" && newValue == "null"
+				},
 				Description: "Consent policy for this resource server. " +
 					"Options include `transactional-authorization-with-mfa`, or `null` to disable.",
 			},
