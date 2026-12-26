@@ -105,9 +105,9 @@ func configurePhone(ctx context.Context, config cty.Value, api *management.Manag
 				err = errors.New("provider or options cannot be specified when phone consolidated experience is enabled for tenant")
 				return true
 			}
-		} else {
+		} else if provider := phone.GetAttr("provider"); !provider.IsNull() {
 			mfaProvider := &management.MultiFactorProvider{
-				Provider: value.String(phone.GetAttr("provider")),
+				Provider: value.String(provider),
 			}
 			if err = api.Guardian.MultiFactor.Phone.UpdateProvider(ctx, mfaProvider); err != nil {
 				return true
@@ -298,11 +298,13 @@ func updatePush(ctx context.Context, data *schema.ResourceData, api *management.
 
 	var err error
 	data.GetRawConfig().GetAttr("push").ForEachElement(func(_ cty.Value, push cty.Value) (stop bool) {
-		mfaProvider := &management.MultiFactorProvider{
-			Provider: value.String(push.GetAttr("provider")),
-		}
-		if err = api.Guardian.MultiFactor.Push.UpdateProvider(ctx, mfaProvider); err != nil {
-			return true
+		if provider := push.GetAttr("provider"); !provider.IsNull() {
+			mfaProvider := &management.MultiFactorProvider{
+				Provider: value.String(provider),
+			}
+			if err = api.Guardian.MultiFactor.Push.UpdateProvider(ctx, mfaProvider); err != nil {
+				return true
+			}
 		}
 
 		if data.HasChange("push.0.custom_app") {
