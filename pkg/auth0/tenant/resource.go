@@ -487,7 +487,8 @@ func NewResource() *schema.Resource {
 				Description:  "Indicates whether the confirmation prompt appears when using non-verifiable callback URIs. Set to true to skip the prompt, false to show it, or null to unset. Accepts (true/false/null) or (\"true\"/\"false\"/\"null\") ",
 				ValidateFunc: validation.StringInSlice([]string{"true", "false", "null"}, false),
 				DiffSuppressFunc: func(_, o, n string, _ *schema.ResourceData) bool {
-					return (o == "null" && n == "") || o == n
+					// Both directions of the sentinel are no-ops against an unset property.
+					return (o == "null" && n == "") || (o == "" && n == "null") || o == n
 				},
 			},
 			"phone_consolidated_experience": {

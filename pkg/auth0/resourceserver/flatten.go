@@ -80,9 +80,12 @@ func flattenResourceServerScopesSlice(resourceServerScopes []management.Resource
 	return scopes
 }
 
+// flattenConsentPolicy renders the consent policy for state. The API omits the property
+// when it is unset, so state holds the zero value; the configuration sentinel "null"
+// requests clearing the property and is accepted via a diff suppression.
 func flattenConsentPolicy(consentPolicy *string) string {
 	if consentPolicy == nil {
-		return "null"
+		return ""
 	}
 	return *consentPolicy
 }

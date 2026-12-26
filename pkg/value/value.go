@@ -52,10 +52,12 @@ func String(rawValue cty.Value) *string {
 	return &value
 }
 
-// BoolPtrToString converts a *bool to its string representation: "true", "false", or "null" if nil.
+// BoolPtrToString converts an API *bool to its string representation: "true", "false",
+// or "" for nil, so that an absent API property holds the zero value in state. The
+// tri-state "null" sentinel stays a configuration-only concept.
 func BoolPtrToString(v *bool) string {
 	if v == nil {
-		return "null"
+		return ""
 	}
 
 	if *v {
