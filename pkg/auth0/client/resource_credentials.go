@@ -621,7 +621,7 @@ func modifyPrivateKeyJWTCredentials(ctx context.Context, api *management.Managem
 					return diag.FromErr(err)
 				}
 			case createAndAttach:
-				credential := expandClientCredentialFromMap(step.newCredential)
+				credential := expandClientCredentialFromMap(step.newCredential, "public_key")
 				if err := api.Client.CreateCredential(ctx, clientID, credential); err != nil {
 					return diag.FromErr(err)
 				}
@@ -1071,8 +1071,15 @@ func modifyListBasedCredentials(ctx context.Context, api *management.Management,
 	return nil
 }
 
-func expandClientCredentialFromMap(m map[string]interface{}) *management.Credential {
+func expandClientCredentialFromMap(m map[string]interface{}, defaultCredentialType string) *management.Credential {
+	// The entry comes from ResourceData, where an attribute the configuration left
+	// out reads back as the Go zero value. An empty credential_type therefore means
+	// "not stated", and the API refuses a credential that carries no type, so it
+	// resolves to the type the block accepts, as it does in expandClientCredential.
 	credentialType, _ := m["credential_type"].(string)
+	if credentialType == "" {
+		credentialType = defaultCredentialType
+	}
 	credential := &management.Credential{
 		CredentialType: &credentialType,
 	}
@@ -1210,7 +1217,7 @@ func modifyTokenVaultPrivilegedAccess(ctx context.Context, api *management.Manag
 					return diag.FromErr(err)
 				}
 			case createAndAttach:
-				credential := expandClientCredentialFromMap(step.newCredential)
+				credential := expandClientCredentialFromMap(step.newCredential, "public_key")
 				if err := api.Client.CreateCredential(ctx, clientID, credential); err != nil {
 					return diag.FromErr(err)
 				}
