@@ -76,18 +76,28 @@ func updatePhoneFactor(ctx context.Context, data *schema.ResourceData, api *mana
 		return nil
 	}
 
-	enabled := data.Get("phone.0.enabled").(bool)
+	config := data.GetRawConfig()
 
-	// Always enable phone factor before configuring it.
-	// Otherwise, we encounter an error with message_types.
-	if err := api.Guardian.MultiFactor.Phone.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	phone := config.GetAttr("phone")
+	if phone.IsNull() || !phone.IsKnown() || phone.LengthInt() == 0 {
 		return nil
 	}
 
-	return configurePhone(ctx, data.GetRawConfig(), api)
+	// Always enable phone factor before configuring it.
+	// Otherwise, we encounter an error with message_types. The enablement
+	// is written only when the configuration states it, so a block that
+	// leaves `enabled` out configures the settings without changing the
+	// enablement the API holds.
+	if enabled := value.Bool(phone.Index(cty.NumberIntVal(0)).GetAttr("enabled")); enabled != nil {
+		if err := api.Guardian.MultiFactor.Phone.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
+	}
+
+	return configurePhone(ctx, config, api)
 }
 
 func configurePhone(ctx context.Context, config cty.Value, api *management.Management) error {
@@ -194,12 +204,21 @@ func updateWebAuthnRoaming(ctx context.Context, data *schema.ResourceData, api *
 		return nil
 	}
 
-	enabled := data.Get("webauthn_roaming.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.WebAuthnRoaming.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	blocks := data.GetRawConfig().GetAttr("webauthn_roaming")
+	if blocks.IsNull() || !blocks.IsKnown() || blocks.LengthInt() == 0 {
 		return nil
+	}
+
+	// The enablement is written only when the configuration states it, so
+	// that a block which leaves `enabled` out configures the settings
+	// without changing the enablement the API holds.
+	if enabled := value.Bool(blocks.Index(cty.NumberIntVal(0)).GetAttr("enabled")); enabled != nil {
+		if err := api.Guardian.MultiFactor.WebAuthnRoaming.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
 	}
 
 	var err error
@@ -225,12 +244,21 @@ func updateWebAuthnPlatform(ctx context.Context, data *schema.ResourceData, api 
 		return nil
 	}
 
-	enabled := data.Get("webauthn_platform.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.WebAuthnPlatform.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	blocks := data.GetRawConfig().GetAttr("webauthn_platform")
+	if blocks.IsNull() || !blocks.IsKnown() || blocks.LengthInt() == 0 {
 		return nil
+	}
+
+	// The enablement is written only when the configuration states it, so
+	// that a block which leaves `enabled` out configures the settings
+	// without changing the enablement the API holds.
+	if enabled := value.Bool(blocks.Index(cty.NumberIntVal(0)).GetAttr("enabled")); enabled != nil {
+		if err := api.Guardian.MultiFactor.WebAuthnPlatform.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
 	}
 
 	var err error
@@ -255,12 +283,21 @@ func updateDUO(ctx context.Context, data *schema.ResourceData, api *management.M
 		return nil
 	}
 
-	enabled := data.Get("duo.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.DUO.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	blocks := data.GetRawConfig().GetAttr("duo")
+	if blocks.IsNull() || !blocks.IsKnown() || blocks.LengthInt() == 0 {
 		return nil
+	}
+
+	// The enablement is written only when the configuration states it, so
+	// that a block which leaves `enabled` out configures the settings
+	// without changing the enablement the API holds.
+	if enabled := value.Bool(blocks.Index(cty.NumberIntVal(0)).GetAttr("enabled")); enabled != nil {
+		if err := api.Guardian.MultiFactor.DUO.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
 	}
 
 	var err error
@@ -288,12 +325,21 @@ func updatePush(ctx context.Context, data *schema.ResourceData, api *management.
 		return nil
 	}
 
-	enabled := data.Get("push.0.enabled").(bool)
-	if err := api.Guardian.MultiFactor.Push.Enable(ctx, enabled); err != nil {
-		return err
-	}
-	if !enabled {
+	blocks := data.GetRawConfig().GetAttr("push")
+	if blocks.IsNull() || !blocks.IsKnown() || blocks.LengthInt() == 0 {
 		return nil
+	}
+
+	// The enablement is written only when the configuration states it, so
+	// that a block which leaves `enabled` out configures the settings
+	// without changing the enablement the API holds.
+	if enabled := value.Bool(blocks.Index(cty.NumberIntVal(0)).GetAttr("enabled")); enabled != nil {
+		if err := api.Guardian.MultiFactor.Push.Enable(ctx, *enabled); err != nil {
+			return err
+		}
+		if !*enabled {
+			return nil
+		}
 	}
 
 	var err error

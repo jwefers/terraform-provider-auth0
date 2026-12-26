@@ -109,12 +109,9 @@ resource "auth0_guardian" "my_guardian" {
 <a id="nestedblock--duo"></a>
 ### Nested Schema for `duo`
 
-Required:
-
-- `enabled` (Boolean) Indicates whether Duo MFA is enabled.
-
 Optional:
 
+- `enabled` (Boolean) Indicates whether Duo MFA is enabled. Leave unset to configure the settings without changing the enablement.
 - `hostname` (String) Duo API Hostname, see the Duo documentation for more details on Duo setup.
 - `integration_key` (String) Duo client ID, see the Duo documentation for more details on Duo setup.
 - `secret_key` (String, Sensitive) Duo client secret, see the Duo documentation for more details on Duo setup.
@@ -132,12 +129,9 @@ Required:
 <a id="nestedblock--phone"></a>
 ### Nested Schema for `phone`
 
-Required:
-
-- `enabled` (Boolean) Indicates whether Phone MFA is enabled.
-
 Optional:
 
+- `enabled` (Boolean) Indicates whether Phone MFA is enabled. Leave unset to configure the settings without changing the enablement.
 - `message_types` (List of String) Message types to use, array of `sms` and/or `voice`. Adding both to the array should enable the user to choose.
 - `options` (Block List, Max: 1, Deprecated) Options for the various providers. This block requires `phone_consolidated_experience` to be `false` on the `auth0_tenant`. (see [below for nested schema](#nestedblock--phone--options))
 - `provider` (String, Deprecated) Provider to use, one of `auth0`, `twilio` or `phone-message-hook`. Selecting `phone-message-hook` will require a Phone Message Action to be created before. [Learn how](https://auth0.com/docs/customize/actions/flows-and-triggers/send-phone-message-flow). This field requires `phone_consolidated_experience` to be `false` on the `auth0_tenant`.
@@ -168,16 +162,13 @@ Required:
 <a id="nestedblock--push"></a>
 ### Nested Schema for `push`
 
-Required:
-
-- `enabled` (Boolean) Indicates whether Push MFA is enabled.
-
 Optional:
 
 - `amazon_sns` (Block List, Max: 1) Configuration for Amazon SNS. (see [below for nested schema](#nestedblock--push--amazon_sns))
 - `custom_app` (Block List, Max: 1) Configuration for the Guardian Custom App. (see [below for nested schema](#nestedblock--push--custom_app))
 - `direct_apns` (Block List, Max: 1) Configuration for the Apple Push Notification service (APNs) settings. (see [below for nested schema](#nestedblock--push--direct_apns))
 - `direct_fcm` (Block List, Max: 1) Configuration for Firebase Cloud Messaging (FCM) settings. (see [below for nested schema](#nestedblock--push--direct_fcm))
+- `enabled` (Boolean) Indicates whether Push MFA is enabled. Leave unset to configure the settings without changing the enablement.
 - `provider` (String) Provider to use, one of `direct`, `guardian`, `sns`.
 
 <a id="nestedblock--push--amazon_sns"></a>
@@ -239,12 +230,9 @@ Required:
 <a id="nestedblock--webauthn_platform"></a>
 ### Nested Schema for `webauthn_platform`
 
-Required:
-
-- `enabled` (Boolean) Indicates whether WebAuthn with FIDO Device Biometrics MFA is enabled.
-
 Optional:
 
+- `enabled` (Boolean) Indicates whether WebAuthn with FIDO Device Biometrics MFA is enabled. Leave unset to configure the settings without changing the enablement.
 - `override_relying_party` (Boolean) The Relying Party is the domain for which the WebAuthn keys will be issued, set to `true` if you are customizing the identifier.
 - `relying_party_identifier` (String) The Relying Party should be a suffix of the custom domain.
 
@@ -252,12 +240,9 @@ Optional:
 <a id="nestedblock--webauthn_roaming"></a>
 ### Nested Schema for `webauthn_roaming`
 
-Required:
-
-- `enabled` (Boolean) Indicates whether WebAuthn with FIDO Security Keys MFA is enabled.
-
 Optional:
 
+- `enabled` (Boolean) Indicates whether WebAuthn with FIDO Security Keys MFA is enabled. Leave unset to configure the settings without changing the enablement.
 - `override_relying_party` (Boolean) The Relying Party is the domain for which the WebAuthn keys will be issued, set to `true` if you are customizing the identifier.
 - `relying_party_identifier` (String) The Relying Party should be a suffix of the custom domain.
 - `user_verification` (String) User verification, one of `discouraged`, `preferred` or `required`.
