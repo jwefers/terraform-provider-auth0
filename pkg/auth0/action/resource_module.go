@@ -79,11 +79,6 @@ func NewModuleResource() *schema.Resource {
 							Sensitive:   true,
 							Description: "Secret value.",
 						},
-						"updated_at": {
-							Type:        schema.TypeString,
-							Computed:    true,
-							Description: "Last update time",
-						},
 					},
 				},
 			},
