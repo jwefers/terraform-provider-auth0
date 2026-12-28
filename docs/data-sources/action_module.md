@@ -82,6 +82,7 @@ Read-Only:
 Read-Only:
 
 - `name` (String)
+- `updated_at` (String)
 - `value` (String)
 
 
