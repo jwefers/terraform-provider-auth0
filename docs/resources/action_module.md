@@ -104,6 +104,10 @@ Required:
 - `name` (String) Secret name.
 - `value` (String, Sensitive) Secret value.
 
+Read-Only:
+
+- `updated_at` (String) Last update time
+
 
 <a id="nestedatt--latest_version"></a>
 ### Nested Schema for `latest_version`

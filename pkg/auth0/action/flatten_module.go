@@ -22,9 +22,7 @@ func flattenActionModule(data *schema.ResourceData, module *management.GetAction
 }
 
 // flattenActionModuleSecretsWithValue flattens secrets from API response while preserving
-// the value from the config (since the API doesn't return secret values). The per-secret
-// update timestamps reported by the API are not stored: a computed attribute nested in a
-// set makes the set element hash unstable and every plan would report a change.
+// the value from the config (since the API doesn't return secret values).
 func flattenActionModuleSecretsWithValue(data *schema.ResourceData, secretsFromAPI []*management.ActionModuleSecret) []interface{} {
 	// Build a map of secret values from config.
 	configSecrets := make(map[string]string)
@@ -47,6 +45,10 @@ func flattenActionModuleSecretsWithValue(data *schema.ResourceData, secretsFromA
 		// Preserve value from config.
 		if value, ok := configSecrets[secret.GetName()]; ok {
 			secretMap["value"] = value
+		}
+
+		if secret.UpdatedAt != nil {
+			secretMap["updated_at"] = secret.UpdatedAt.String()
 		}
 
 		result = append(result, secretMap)
